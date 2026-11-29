@@ -14,6 +14,14 @@ document.addEventListener('DOMContentLoaded', () => {
     cards.forEach(c => { c.classList.remove('active'); c.setAttribute('aria-expanded', 'false'); c.querySelector('.decode-pill').textContent = 'Decode ✦'; document.getElementById(c.getAttribute('aria-controls')).hidden = true; });
     if (open) { card.classList.add('active'); card.setAttribute('aria-expanded', 'true'); card.querySelector('.decode-pill').textContent = 'Decoded ✓'; document.getElementById(card.getAttribute('aria-controls')).hidden = false; }
   }));
+  const welcomeTitle = document.getElementById('ty-title');
+  if (welcomeTitle && new URLSearchParams(window.location.search).get('type') === 'first-respondents') {
+    document.getElementById('ty-eyebrow').textContent = 'YOUR SIGNUP IS CONFIRMED';
+    welcomeTitle.textContent = 'Welcome to the First Respondents';
+    document.getElementById('ty-intro').textContent = 'Thanks for joining. Watch your inbox for exclusive event invites, Calgary pop-up news, and first word on our Spring 2027 launch.';
+    document.getElementById('ty-note').textContent = 'You can unsubscribe at any time by replying to any email from us. Little Red launches Spring 2027.';
+    document.title = 'Welcome to the First Respondents | Little Red Coffee Co.';
+  }
   const form = document.getElementById('enquiry-form');
   if (!form) return;
   const intent = form.elements.intent;
@@ -23,7 +31,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const status = document.getElementById('enquiry-status');
   let token = null, widget = null, submitting = false;
   const report = (text, error = false) => { status.textContent = text; status.classList.toggle('form-status-error', error); };
-  function mode() { const quote = intent.value !== 'updates'; events.hidden = !quote; events.disabled = !quote; consent.required = intent.value !== 'quote'; button.textContent = quote ? 'Send catering enquiry' : 'Sign up for updates'; }
+  function mode() { const quote = intent.value !== 'updates'; events.hidden = !quote; events.disabled = !quote; consent.required = intent.value !== 'quote'; button.textContent = intent.value === 'updates' ? 'Join the First Respondents' : intent.value === 'both' ? 'Join & send catering enquiry' : 'Send catering enquiry'; }
   intent.addEventListener('change', mode); mode();
   document.querySelectorAll('.enquiry-link').forEach(link => link.addEventListener('click', () => { if (!submitting && ['updates','quote','both'].includes(link.dataset.intent)) { intent.value = link.dataset.intent; mode(); } }));
   function initSecurity() {
@@ -48,12 +56,8 @@ document.addEventListener('DOMContentLoaded', () => {
       const result = await fetch('/api/leads', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload), signal:controller.signal });
       const body = await result.json();
       if (!result.ok || body.ok !== true) throw new Error(body.error || 'Your request could not be sent.');
-      if (payload.intent !== 'updates') {
-        window.location.assign('/thank-you.html');
-        return;
-      }
-      report('Thank you! Your update signup has been sent to Little Red.');
-      status.focus();
+      window.location.assign(payload.intent === 'updates' ? '/thank-you.html?type=first-respondents' : '/thank-you.html');
+      return;
     } catch (error) { report(error.name === 'AbortError' ? 'Delivery could not be confirmed. Please email Book@littleredcoffeeco.ca before retrying to avoid a duplicate.' : `${error.message} Your details are still here. Please try again or email Book@littleredcoffeeco.ca.`, true); status.focus(); }
     finally { clearTimeout(timer); submitting = false; token = null; form.removeAttribute('aria-busy'); button.disabled = true; if (widget !== null && window.turnstile) window.turnstile.reset(widget); }
   });
