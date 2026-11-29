@@ -1,0 +1,33 @@
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+const source=await readFile(new URL('../functions/api/leads.js',import.meta.url),'utf8');
+const {onRequestPost,publishEnquiryAlert}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
+const base={TURNSTILE_SECRET_KEY:'test',GOOGLE_CLIENT_ID:'test',GOOGLE_CLIENT_SECRET:'test',GOOGLE_REFRESH_TOKEN:'test'};
+const enabled={...base,NTFY_ENABLED:'true',NTFY_TOPIC:'example-test-topic',NTFY_TOKEN:'example-test-token'};
+let calls=[],failEmail=false,failPush=false,security=true;
+globalThis.fetch=async(url,options)=>{
+  calls.push({url,options});
+  if(url.includes('siteverify'))return Response.json({success:security,hostname:'www.littleredcoffeeco.ca'});
+  if(url.includes('oauth2'))return Response.json({access_token:'test'});
+  if(url.includes('gmail.googleapis'))return new Response('',{status:failEmail?500:200});
+  if(failPush)throw new Error('offline');
+  return Response.json({id:'test-message',event:'message'});
+};
+const run=async(intent='quote',env=enabled)=>{
+  calls=[];const pending=[];
+  const request=new Request('https://www.littleredcoffeeco.ca/api/leads',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({website:'',firstName:'Guest',email:'guest@example.com',intent,updatesConsent:intent!=='quote',turnstileToken:'test',comments:'Private information'})});
+  const response=await onRequestPost({request,env,waitUntil:p=>pending.push(p)});await Promise.all(pending);return response;
+};
+assert.equal((await run()).status,200);assert.equal(calls.length,4);
+const push=calls[3];assert.equal(push.url,'https://ntfy.sh/example-test-topic');assert.equal(push.options.headers.Authorization,'Bearer example-test-token');assert.equal(push.options.redirect,'error');assert.ok(!push.options.body.includes('guest@example.com'));assert.ok(!push.options.body.includes('Private information'));
+assert.equal((await run('both')).status,200);assert.equal(calls.length,4);
+assert.equal((await run('updates')).status,200);assert.equal(calls.length,3);
+assert.equal((await run('quote',base)).status,200);assert.equal(calls.length,3);
+failEmail=true;assert.equal((await run()).status,502);assert.equal(calls.length,3);failEmail=false;
+security=false;assert.equal((await run()).status,400);assert.equal(calls.length,1);security=true;
+failPush=true;assert.equal((await run()).status,200);failPush=false;
+calls=[];assert.equal(await publishEnquiryAlert({...enabled,NTFY_TOPIC:'invalid/topic'}),'failed');assert.equal(calls.length,0);
+globalThis.fetch=async()=>new Response('',{status:429});assert.equal(await publishEnquiryAlert(enabled),'failed');
+globalThis.fetch=async()=>Response.json({});assert.equal(await publishEnquiryAlert(enabled),'failed');
+globalThis.fetch=async(url,{signal})=>new Promise((resolve,reject)=>signal.addEventListener('abort',()=>reject(new Error('timeout'))));assert.equal(await publishEnquiryAlert(enabled),'failed');
+console.log('ntfy checks passed: quote/both alerts, updates excluded, disabled mode, auth, no customer details, email/security failure, push failure, invalid topic, rate limit, invalid receipt, timeout. All requests mocked.');

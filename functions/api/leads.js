@@ -32,7 +32,8 @@ export function createLeadMessage(f) {
   const body = base64(lines.join('\r\n')).match(/.{1,76}/g)?.join('\r\n') || '';
   return [`From: Little Red Coffee Co. <${SENDER}>`,`To: ${RECIPIENT}`,`Reply-To: ${f.email}`,`Subject: Website inquiry: ${purpose}`,'MIME-Version: 1.0','Content-Type: text/plain; charset=UTF-8','Content-Transfer-Encoding: base64','',body].join('\r\n');
 }
-export async function onRequestPost({request,env}) {
+export async function onRequestPost(context) {
+  const {request,env} = context;
   if (request.headers.get('content-type')?.split(';',1)[0].trim().toLowerCase() !== 'application/json') return reply({error:'Please submit the form again.'},415);
   let value;
   try {
@@ -56,8 +57,35 @@ export async function onRequestPost({request,env}) {
     if(!auth.ok)return unavailable();const credentials=await auth.json();if(typeof credentials?.access_token!=='string'||!credentials.access_token)return unavailable();
     const raw=base64(createLeadMessage(checked.fields)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
     const sent=await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/send',{method:'POST',headers:{Authorization:`Bearer ${credentials.access_token}`,'Content-Type':'application/json'},body:JSON.stringify({raw})});
-    return sent.ok?reply({ok:true},200):unavailable();
+    if(!sent.ok)return unavailable();
+    if(checked.fields.intent !== 'updates') {
+      const task = publishEnquiryAlert(env);
+      try { if(typeof context.waitUntil === 'function') context.waitUntil(task); else await task; }
+      catch { console.warn('ntfy alert scheduling failed; enquiry email already accepted.'); }
+    }
+    return reply({ok:true},200);
   }catch{return unavailable();}
+}
+export async function publishEnquiryAlert(env) {
+  if(env.NTFY_ENABLED !== 'true') return 'disabled';
+  let timer;
+  try {
+    const topic = typeof env.NTFY_TOPIC === 'string' ? env.NTFY_TOPIC.trim() : '';
+    if(!/^[-_A-Za-z0-9]{1,64}$/.test(topic)) throw new Error('configuration');
+    const headers = {'Content-Type':'text/plain; charset=utf-8','Title':'Little Red - new catering enquiry','Priority':'high'};
+    if(env.NTFY_TOKEN) headers.Authorization = `Bearer ${env.NTFY_TOKEN}`;
+    const controller = new AbortController();
+    timer = setTimeout(() => controller.abort(), 4000);
+    const response = await fetch(`https://ntfy.sh/${topic}`, {
+      method:'POST', headers, redirect:'error', signal:controller.signal,
+      body:'A new catering enquiry was emailed to Book@littleredcoffeeco.ca. Check your booking inbox for the details.'
+    });
+    if(!response.ok) { console.warn('ntfy publish rejected; enquiry email already accepted.', response.status); return 'failed'; }
+    const receipt = await response.json();
+    if(receipt?.event !== 'message' || typeof receipt.id !== 'string') throw new Error('receipt');
+    return 'accepted';
+  } catch { console.warn('ntfy alert failed or timed out; enquiry email already accepted.'); return 'failed'; }
+  finally { if(timer) clearTimeout(timer); }
 }
 function base64(text){return btoa(Array.from(new TextEncoder().encode(text),b=>String.fromCharCode(b)).join(''));}
 function unavailable(){return reply({error:'We could not send your enquiry. Please try again shortly.'},502);}

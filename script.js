@@ -48,7 +48,11 @@ document.addEventListener('DOMContentLoaded', () => {
       const result = await fetch('/api/leads', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload), signal:controller.signal });
       const body = await result.json();
       if (!result.ok || body.ok !== true) throw new Error(body.error || 'Your request could not be sent.');
-      report(payload.intent === 'updates' ? 'Thank you! Your update signup has been sent to Little Red.' : 'Thank you! Your catering enquiry has been sent. We will reply by email. This is not a confirmed booking.');
+      if (payload.intent !== 'updates') {
+        window.location.assign('/thank-you.html');
+        return;
+      }
+      report('Thank you! Your update signup has been sent to Little Red.');
       status.focus();
     } catch (error) { report(error.name === 'AbortError' ? 'Delivery could not be confirmed. Please email Book@littleredcoffeeco.ca before retrying to avoid a duplicate.' : `${error.message} Your details are still here. Please try again or email Book@littleredcoffeeco.ca.`, true); status.focus(); }
     finally { clearTimeout(timer); submitting = false; token = null; form.removeAttribute('aria-busy'); button.disabled = true; if (widget !== null && window.turnstile) window.turnstile.reset(widget); }
