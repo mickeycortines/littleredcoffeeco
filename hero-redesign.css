@@ -42,6 +42,7 @@ body { background: var(--warm-cream); }
 .toast-msg strong, .history-badge, .crm-section .eyebrow-light, .crm-social-connect p, .g-icon, .form-sub, .meta-title { color: var(--forest-green-light) !important; }
 .avatar-dot:nth-child(3), .success-icon { background: var(--forest-green); color: #ffffff; }
 .crm-container { align-items: start; grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
+#enquiry-form-box { scroll-margin-top: 96px; }
 .booking-email, .crm-form a { color: var(--forest-green-light); text-underline-offset: 4px; overflow-wrap: anywhere; }
 .crm-form fieldset { min-width: 0; margin: 0 0 20px; padding: 16px; border: 1px solid #485241; }
 .crm-form legend { color: #D1D6C8; padding: 0 6px; font-size: 14px; }
