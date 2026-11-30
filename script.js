@@ -11,8 +11,8 @@ document.addEventListener('DOMContentLoaded', () => {
   const cards = document.querySelectorAll('.decoder-card');
   cards.forEach(card => card.addEventListener('click', () => {
     const open = card.getAttribute('aria-expanded') !== 'true';
-    cards.forEach(c => { c.classList.remove('active'); c.setAttribute('aria-expanded', 'false'); c.querySelector('.decode-pill').textContent = 'Decode ✦'; document.getElementById(c.getAttribute('aria-controls')).hidden = true; });
-    if (open) { card.classList.add('active'); card.setAttribute('aria-expanded', 'true'); card.querySelector('.decode-pill').textContent = 'Decoded ✓'; document.getElementById(card.getAttribute('aria-controls')).hidden = false; }
+    cards.forEach(c => { c.classList.remove('active'); c.setAttribute('aria-expanded', 'false'); c.querySelector('.decode-pill').textContent = 'Translate ✦'; document.getElementById(c.getAttribute('aria-controls')).hidden = true; });
+    if (open) { card.classList.add('active'); card.setAttribute('aria-expanded', 'true'); card.querySelector('.decode-pill').textContent = 'Translated ✓'; document.getElementById(card.getAttribute('aria-controls')).hidden = false; }
   }));
   const welcomeTitle = document.getElementById('ty-title');
   if (welcomeTitle && new URLSearchParams(window.location.search).get('type') === 'first-respondents') {
